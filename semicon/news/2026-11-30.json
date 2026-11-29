@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-30",
+  "oneliner": "미국 301조 관세안에서 반도체는 빠졌고, TSMC는 애리조나 착공·텍사스 검토로 미국 증설을 이어감. 올해 메모리 시장은 9,700억달러 추정",
+  "sections": [
+    {
+      "key": "flow",
+      "items": [
+        {
+          "headline": "미 USTR, 14개 경제권에 '구조적 과잉생산' 관세안 발표…232조 반도체는 제외",
+          "summary": "미국 무역대표부(USTR)가 25일(현지시간) 무역법 301조(Section 301) 조사를 마치고 한국·대만·일본·중국·EU 등 14개 경제권에 추가 관세를 매기는 안을 냄. 한국·대만·일본은 최대 15%이고, 중국을 뺀 13개 경제권에서는 이미 무역확장법 232조(Section 232) 관세 대상인 반도체 품목이 이번 관세에서 빠짐. 의견서 마감은 2027년 1월 5일, 공청회는 1월 25일.",
+          "basis": "공식",
+          "source": "USTR",
+          "url": "https://ustr.gov/about/policy-offices/press-office/press-releases/2026/november/ustr-makes-determinations-and-proposes-actions-14-section-301-investigations-relating-structural"
+        }
+      ]
+    },
+    {
+      "key": "memory",
+      "items": [
+        {
+          "headline": "옴디아, 2026년 메모리 시장 9,700억달러 추정…전년의 4배 넘어",
+          "summary": "시장조사업체 옴디아(Omdia)가 29일 올해 메모리 반도체 시장을 9,700억달러로 추정함. 2025년 2,300억달러보다 321.7% 늘어난 규모. 3분기 매출은 D램이 분기 사상 최대인 1,846억달러, 낸드플래시(NAND)가 1,146억달러.",
+          "basis": "보도",
+          "source": "서울경제",
+          "url": "https://en.sedaily.com/business/2026/11/29/memory-market-nears-1-trillion-on-ai-infrastructure-spending"
+        }
+      ]
+    },
+    {
+      "key": "logic",
+      "items": [
+        {
+          "headline": "TSMC 애리조나 5단계 '남부 캠퍼스' 12월 4일 착공…트럼프 참석",
+          "summary": "트럼프 대통령이 12월 4일 피닉스에서 TSMC 애리조나 사이트 5단계 확장인 남부 캠퍼스 착공식에 참석할 예정이라고 28일 보도됨. 백악관 대변인은 남부 캠퍼스 건설에 1만2천~1만5천 명이 투입된다고 밝힘. TSMC의 미국 투자 계획은 반도체·패키징 시설 12곳, 총 2,650억달러.",
+          "basis": "보도",
+          "source": "Fox Business",
+          "url": "https://www.foxbusiness.com/politics/trump-break-ground-massive-arizona-chip-plant-expansion-expected-support-21000-jobs"
+        },
+        {
+          "headline": "TSMC, 텍사스에 약 220억달러 신규 공장 검토…주 세제 혜택 신청",
+          "summary": "TSMC가 텍사스주 감사원(Texas Comptroller)에 낸 JETI 세제 혜택 신청서에 텍사스 동부 약 220억달러 규모 공장 계획이 담긴 것으로 28일 보도됨. 신청서에는 혜택이 승인되지 않으면 애리조나에 부지를 더 사들일 수 있다고 적혔고, TSMC 대변인은 텍사스 투자 검토 사실을 확인함.",
+          "basis": "보도",
+          "source": "Arizona Republic",
+          "url": "https://tucson.com/news/local/business/article_b6848d95-ddbb-41f0-892a-a4bdef1e6dde.html"
+        }
+      ]
+    }
+  ]
+}
