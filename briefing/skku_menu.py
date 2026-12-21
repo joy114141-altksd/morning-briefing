@@ -272,3 +272,36 @@ def pick_corner_menus(parsed: dict, only_corners: list = None, show_all: bool = 
     if len({corner for corner, _, _ in out}) <= 1:
         out = [("", name, price) for _, name, price in out]
     return out
+
+
+WEEKDAY_LINE_RE = re.compile(r"^\[\s*([월화수목금토일])\s*\]\s*(.+)$")
+PAREN_PRICE_RE = re.compile(r"\(\s*(\d{1,2}(?:\.\d{1,2})?)\s*\)\s*$")  # "(6.5)" = 6,500원
+
+
+def pick_weekday_specials(parsed: dict, day: date, corners: list) -> list:
+    """
+    가츠엔처럼 한 주 메뉴를 요일별로 적어둔 코너에서 그날 요일 메뉴만:
+      "[화] 치즈돈가스(6.5)" -> [("", "치즈돈가스", "6,500원")]   ("[금] 크리스마스 휴무" 같은 휴무는 제외)
+    """
+    wd = "월화수목금토일"[day.weekday()]
+    out = []
+    for c in parsed["corners"]:
+        if not any(w in c["corner"] for w in corners):
+            continue
+        for line in (it for v in c["sections"].values() for it in v):
+            m = WEEKDAY_LINE_RE.match(line)
+            if not m or m.group(1) != wd:
+                continue
+            text = m.group(2).strip()
+            if CLOSED_RE.search(text):
+                continue
+            price = ""
+            pm = PAREN_PRICE_RE.search(text)
+            if pm:
+                price = f"{round(float(pm.group(1)) * 1000):,}원"
+                text = text[:pm.start()].strip()
+            else:
+                text, price = _item_price(text, "")
+            if text:
+                out.append(("", text, price))
+    return out

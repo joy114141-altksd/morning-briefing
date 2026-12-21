@@ -5,7 +5,7 @@
       "meal": "조식",
       "rows": [
         {
-          "name": "행단골",
+          "name": "학생식당",
           "source": "breakfast",
           "join": ", "
         }
@@ -20,11 +20,11 @@
           "source": "dorm"
         },
         {
-          "name": "공대",
+          "name": "공대식당",
           "source": "공대"
         },
         {
-          "name": "행단골",
+          "name": "학생식당",
           "source": "소반"
         }
       ]
@@ -37,7 +37,7 @@
           "source": "dorm"
         },
         {
-          "name": "공대",
+          "name": "공대식당",
           "source": "공대"
         }
       ]
@@ -63,8 +63,7 @@
       "corners": [],
       "show": "mains",
       "min_price": 4500,
-      "drop_unpriced": true,
-      "default_price": "6,000원"
+      "drop_unpriced": true
     },
     {
       "enabled": false,
@@ -92,7 +91,10 @@
         "소반"
       ],
       "show": "mains",
-      "optional": false
+      "optional": false,
+      "weekday_corners": [
+        "가츠엔"
+      ]
     }
   ],
   "dorm_menu": {

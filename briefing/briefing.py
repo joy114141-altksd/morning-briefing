@@ -153,6 +153,8 @@ def get_restaurants(day: date, restaurants: list, meals: list, html_paths: dict)
                     items = [it for it in items if not it[2] or price_value(it[2]) >= min_price]
                 if r.get("drop_unpriced"):  # 가격이 안 적힌 메뉴(행사 메뉴 등)도 뺀다
                     items = [it for it in items if it[2]]
+                if r.get("weekday_corners"):  # 요일별 메뉴 코너(가츠엔)에서 그날 메뉴 추가
+                    items += skku_menu.pick_weekday_specials(parsed, day, r["weekday_corners"])
                 res["meals"][meal_name] = {"time": parsed["time"], "items": items}
                 log(f"  -> 보낼 {meal_name} {r['name']}: {items or '없음'}")
         out.append(res)
@@ -293,11 +295,11 @@ def build_message(day: date, config: dict, breakfast, dorm, restaurants, weather
     사골떡만둣국 / 뚝배기나가사키만두전골 매콤불고기비빔밥 고구마치즈돈까스 6.8 / 뼈해장국 7.5
     돼지불고기 / 돈치마요덮밥
 
-    11:30-13 / 11-13:30
-    17:30-18:30 / 17-18:20
+    기숙사 11:30-13 / 공대식당 11-13:30 / 학생식당 11:30-13:30
+    기숙사 17:30-18:30 / 공대식당 17-18:20
 
-    끼니마다 한 줄(조식·점심·저녁), 식당은 layout 순서대로 ' / ' 로 구분 (메뉴 없음 '-', 확인 실패 '?').
-    아래는 같은 순서의 운영시간 (조식은 빼고, 이웃한 같은 시간은 하나로).
+    끼니마다 한 줄(조식·점심·저녁), 식당은 layout 순서대로 ' / ' 로 구분 (메뉴 없음 '-', 확인 실패 '?'), 가격은 메뉴마다 옆에.
+    아래는 점심·저녁 운영시간 (식당 이름과 함께, 이웃한 같은 시간은 하나로).
     날짜 옆 ☔/❄️ 는 비·눈 오는 날만 (weather.py).
     """
     title = f"<b>{day_label(day)}</b>" + (f" {weather_text}" if weather_text else "")
@@ -316,7 +318,7 @@ def build_message(day: date, config: dict, breakfast, dorm, restaurants, weather
                 continue  # 메뉴 없는 날 숨기는 식당(나폴리폴리)
             if isinstance(res, Exception):
                 segs.append("?")
-                tsegs.append("-")
+                tsegs.append((row.get("name", ""), "-"))
                 url = part_link(part, day, config, restaurants)
                 if url and url not in seen_urls:  # 같은 식단표(기숙사 점심·저녁)는 링크 하나만
                     seen_urls.add(url)
@@ -328,36 +330,26 @@ def build_message(day: date, config: dict, breakfast, dorm, restaurants, weather
                 continue
             if not res["items"]:
                 segs.append("-")
-                tsegs.append("-")
+                tsegs.append((row.get("name", ""), "-"))
                 continue
             any_menu = True
-            tsegs.append(short_time(res.get("time", "")) or "-")
+            tsegs.append((row.get("name", ""), short_time(res.get("time", "")) or "-"))
 
-            # 기본 가격(공대 6,000원)과 같으면 가격 생략
-            default = price_value(rcfg_by_name.get(row["source"], {}).get("default_price", "")) \
-                if row["source"] not in ("breakfast", "dorm") else 0
-            items = res["items"]
+            # 가격은 메뉴마다 옆에
             joiner = row.get("join", " ")
-            prices = {short_price(p) for _, p in items}
-            if len(items) > 1 and len(prices) == 1 and not default:
-                # 가격이 모두 같으면(천원 조식) 가격은 맨 끝에 한 번
-                price = prices.pop()
-                text = joiner.join(n for n, _ in items) + (f" {price}" if price else "")
-            else:
-                parts = []
-                for n, p in items:
-                    sp = "" if (default and price_value(p) == default) else short_price(p)
-                    parts.append(f"{n} {sp}".strip())
-                text = joiner.join(parts)
+            text = joiner.join(f"{n} {short_price(p)}".strip() for n, p in res["items"])
             segs.append(text)
         if segs:
             menu_lines.append(html_escape(" / ".join(segs)))
             if meal.get("show_time", True):
-                merged = []
-                for t in tsegs:  # 이웃한 같은 시간은 하나로 (공대·나폴리 11-13:30)
-                    if not (merged and merged[-1] == t and t != "-"):
-                        merged.append(t)
-                time_lines.append(html_escape(" / ".join(merged)))
+                merged = []  # [[이름들], 시간]  이웃한 같은 시간은 '공대식당·학생식당 11-13:30' 처럼 하나로
+                for name, t in tsegs:
+                    if merged and merged[-1][1] == t and t != "-":
+                        merged[-1][0].append(name)
+                    else:
+                        merged.append([[name], t])
+                time_lines.append(html_escape(" / ".join(f"{'·'.join(n for n in names if n)} {t}".strip()
+                                                         for names, t in merged)))
 
     if not any_menu:
         return f"{title} 오늘은 식단이 없어요"
