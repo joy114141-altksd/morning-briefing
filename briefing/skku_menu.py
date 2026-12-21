@@ -153,14 +153,28 @@ def corner_fields(cont) -> list:
     return fields
 
 
-def meal_time(soup, category: str) -> str:
+def meal_time(soup, category: str, season: str = "학기") -> str:
+    """
+    식당 안내 글에서 끼니 운영시간 찾기.
+    '○학기 중: 조식-08:00~09:00,중식-11:00~13:30 ... ○방학 중: 조식-...,중식-11:30~13:30' 처럼
+    학기/방학이 나뉘어 있으면 season 쪽을 고른다.
+    """
     info = soup.select_one(".cafeteria_info")
     text = info.get_text(" ") if info else ""
+    m = re.search(rf"{season}\s*중", text)
+    if m:
+        part = text[m.end():]
+        other = "방학" if season == "학기" else "학기"
+        end = re.search(rf"{other}\s*중", part)
+        text = (part[:end.start()] if end else part) + " " + text  # 해당 시기 먼저, 못 찾으면 전체에서
     m = re.search(rf"(?:{TIME_WORDS.get(category, category)})\s*[-:]?\s*(\d{{1,2}}:\d{{2}}\s*~\s*\d{{1,2}}:\d{{2}})", text)
     return re.sub(r"\s+", "", m.group(1)) if m else ""
 
 
-def parse(html: str, day: date, category: str) -> dict:
+CLOSED_RE = re.compile(r"미운영|휴무|운영\s*(하지|안\s*함|중단)|휴업|휴점")
+
+
+def parse(html: str, day: date, category: str, season: str = "학기") -> dict:
     """
     반환: {"time": "11:00~13:30" | "",
            "corners": [{"corner": "한식", "sections": {"메뉴": [...]}}, ...]}  (그날 메뉴가 없으면 corners=[])
@@ -169,7 +183,7 @@ def parse(html: str, day: date, category: str) -> dict:
     if soup.select_one(".cafeteria_info") is None and soup.select_one(".weekly_list") is None:
         raise MenuPageError("식당 정보(.cafeteria_info)를 찾지 못함")
 
-    result = {"time": meal_time(soup, category), "corners": []}
+    result = {"time": meal_time(soup, category, season), "corners": []}
     for wrap in soup.select(".weeListWrap"):
         tit = wrap.select_one(".weeListTit")
         dm = DAY_RE.search(tit.get_text(" ") if tit else "")
@@ -180,6 +194,9 @@ def parse(html: str, day: date, category: str) -> dict:
             for pre in cont.select("pre"):
                 for k, v in parse_sections(pre.get_text("\n")).items():
                     sections.setdefault(k, []).extend(v)
+            lines = [it for v in sections.values() for it in v]
+            if lines and len(lines) <= 2 and any(CLOSED_RE.search(it) for it in lines):
+                continue  # "나폴리폴리 미운영", "크리스마스 휴무" 같은 코너는 메뉴 없음
             if any(sections.values()):
                 fields = corner_fields(cont)
                 price = ""
@@ -230,9 +247,9 @@ def pick_breakfast(parsed: dict, default_price: str = "") -> list:
 
 
 def _menu_items(items: list) -> list:
-    """밥·김치·영문 행사 이름 등을 뺀 메뉴들"""
+    """밥·김치·영문 행사 이름·휴무 안내 등을 뺀 메뉴들"""
     return [ORIGIN_RE.sub("", it).strip() for it in items
-            if not NOT_MAIN.search(it.replace(" ", "")) and HANGUL_RE.search(it)]
+            if not NOT_MAIN.search(it.replace(" ", "")) and HANGUL_RE.search(it) and not CLOSED_RE.search(it)]
 
 
 def pick_corner_menus(parsed: dict, only_corners: list = None, show_all: bool = False) -> list:

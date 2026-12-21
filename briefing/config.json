@@ -1,4 +1,5 @@
 {
+  "season": "방학",
   "layout": [
     {
       "meal": "조식",
@@ -23,8 +24,8 @@
           "source": "공대"
         },
         {
-          "name": "나폴리",
-          "source": "나폴리폴리"
+          "name": "행단골",
+          "source": "소반"
         }
       ]
     },
@@ -66,7 +67,7 @@
       "default_price": "6,000원"
     },
     {
-      "enabled": true,
+      "enabled": false,
       "name": "나폴리폴리",
       "conspaceCd": "20201104",
       "srResId": "3",
@@ -78,6 +79,20 @@
       ],
       "show": "mains",
       "optional": true
+    },
+    {
+      "enabled": true,
+      "name": "소반",
+      "conspaceCd": "20201104",
+      "srResId": "3",
+      "meals": [
+        "점심"
+      ],
+      "corners": [
+        "소반"
+      ],
+      "show": "mains",
+      "optional": false
     }
   ],
   "dorm_menu": {

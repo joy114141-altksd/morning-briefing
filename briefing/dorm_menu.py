@@ -106,16 +106,7 @@ def parse_menu(html: str, meals: list) -> dict:
     date_el = soup.select_one(".board-menu-date")
     page_date = _clean(date_el.get_text()) if date_el else None
 
-    # 식단이 없는 날(주말·공휴일)은 메뉴 대신 "오늘의 식단이 없습니다." 문구만 나온다.
-    # 페이지 구조와 상관없이 이 문구가 있으면 '식단 없음'으로 처리한다.
-    page_text = _clean(soup.get_text(" "))
-    if NO_MENU_RE.search(page_text):
-        return {"date": page_date, "meals": {meal["name"]: [] for meal in meals}, "no_menu": True}
-
     wrap = soup.select_one(".board-foodlist-wrap")
-    if wrap is None:
-        raise MenuPageError("식단 영역(.board-foodlist-wrap)을 찾지 못함")
-
     result = {}
     for meal in meals:
         box = soup.find(id=meal["tab"])
@@ -133,13 +124,31 @@ def parse_menu(html: str, meals: list) -> dict:
                 parsed["corner"] = corner
                 corners.append(parsed)
         result[meal["name"]] = corners
+
+    # 식단이 없는 날(주말·공휴일)은 메뉴 대신 "오늘의 식단이 없습니다." 문구만 나온다.
+    # 방학에는 아침 탭에만 이 문구가 나오고 점심·저녁은 있으므로, 끼니를 하나도 못 읽었을 때만 '식단 없음'.
+    if not any(result.values()):
+        if NO_MENU_RE.search(_clean(soup.get_text(" "))):
+            return {"date": page_date, "meals": result, "no_menu": True}
+        if wrap is None:
+            raise MenuPageError("식단 영역(.board-foodlist-wrap)을 찾지 못함")
     return {"date": page_date, "meals": result, "no_menu": False}
 
 
-def pick(menu: dict, corners: list) -> dict:
-    """원하는 코너만 남긴다 (이름이 정확히 같은 것만: '공통'은 'Take-out(공통)'과 다름)."""
+def pick(menu: dict, corners: list, log=None) -> dict:
+    """
+    원하는 코너만 남긴다 (이름이 정확히 같은 것만: '공통'은 'Take-out(공통)'과 다름).
+    그 끼니에 원하는 코너가 없으면(방학 등으로 코너 이름이 바뀐 경우) Take-out·특식이 아닌 첫 코너를 쓴다.
+    """
     wanted = {_clean(c) for c in corners}
-    return {
-        meal: [c for c in items if c["corner"] in wanted]
-        for meal, items in menu["meals"].items()
-    }
+    out = {}
+    for meal, items in menu["meals"].items():
+        chosen = [c for c in items if c["corner"] in wanted]
+        if not chosen:
+            normal = [c for c in items if "take" not in c["corner"].lower() and not c.get("special")]
+            if normal:
+                chosen = normal[:1]
+                if log:
+                    log(f"  ({meal}: {'/'.join(corners)} 코너가 없어 '{chosen[0]['corner']}' 코너를 씀)")
+        out[meal] = chosen
+    return out

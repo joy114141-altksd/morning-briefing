@@ -41,6 +41,7 @@ BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
 
 KST = timezone(timedelta(hours=9))
+SEASON = "학기"  # config.json 의 "season" (학기 / 방학) 으로 덮어씀: 식당 운영시간을 고를 때 씀
 WEEKDAYS = "월화수목금토일"
 
 
@@ -97,7 +98,7 @@ def read_skku(day: date, category: str, cfg: dict, html_path: str = None, label:
             url = skku_menu.menu_url(day, category, cfg["conspaceCd"], cfg["srResId"])
             log(f"[{label}] {url}")
             html = skku_menu.fetch(url, log=log)
-        parsed = skku_menu.parse(html, day, category)
+        parsed = skku_menu.parse(html, day, category, season=SEASON)
         for c in parsed["corners"]:
             for k, v in c["sections"].items():
                 log(f"  {label} [{c['corner']}] [{k}] {', '.join(v)}")
@@ -172,7 +173,9 @@ def get_dorm(day: date, cfg: dict, html_path: str = None):
         for meal, corners in menu["meals"].items():
             for c in corners:
                 log(f"  {meal} [{c['corner']}] {c['time']} {', '.join(c['items'])}")
-        return dorm_menu.pick(menu, cfg["corners"])
+        if not any(menu["meals"].values()):
+            log(f"  기숙사: 읽은 메뉴 없음 ({'식단 없음 문구 있음' if menu.get('no_menu') else '메뉴 칸이 비어 있음'})")
+        return dorm_menu.pick(menu, cfg["corners"], log=log)
     except Exception as e:
         log(f"  ! 기숙사 식단 확인 실패: {type(e).__name__}: {str(e)[:200]}")
         return e
@@ -383,6 +386,8 @@ def main():
 
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         config = json.load(f)
+    global SEASON
+    SEASON = config.get("season", "학기")
 
     day = date.fromisoformat(args.date) if args.date else datetime.now(KST).date()
     if day.weekday() >= 5 and not args.force and not args.date:
