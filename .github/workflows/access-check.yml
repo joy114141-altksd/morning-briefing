@@ -1,0 +1,20 @@
+name: Access Check (temporary)
+on:
+  push:
+    branches: [claude/access-check]
+permissions: {}
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        run: |
+          for u in https://www.skku.edu/ https://dorm.skku.edu/ https://eee.skku.edu/ https://www.snu.ac.kr/ https://www.naver.com/ https://github.com/; do
+            r=$(curl -sS -o /dev/null --connect-timeout 15 -m 30 -w '%{http_code} %{time_total}s' "$u" 2>&1 | tr '\n' ' ') || true
+            echo "RESULT $u $r"
+          done
