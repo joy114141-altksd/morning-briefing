@@ -43,6 +43,7 @@ CONFIG_PATH = BASE_DIR / "config.json"
 KST = timezone(timedelta(hours=9))
 SEASON = "학기"  # config.json 의 "season" (학기 / 방학) 으로 덮어씀: 식당 운영시간을 고를 때 씀
 WEEKDAYS = "월화수목금토일"
+RETRY_LATER = 3  # 종료 코드: 접속 실패, 아직 안 보냄
 
 
 def log(message: str) -> None:
@@ -374,6 +375,8 @@ def main():
                         help="접속하지 않고 저장해둔 학교 식당 페이지로 점검 (B=조식, 식당이름:L / 식당이름:D)")
     parser.add_argument("--weather-json", help="접속하지 않고 저장해둔 날씨 응답(JSON)으로 점검")
     parser.add_argument("--force", action="store_true", help="주말에도 실행")
+    parser.add_argument("--retry-later", action="store_true",
+                        help="학교 서버 접속에 실패하면 메시지를 보내지 않고 종료 코드 3 (다른 서버에서 다시 시도)")
     args = parser.parse_args()
 
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
@@ -399,10 +402,14 @@ def main():
     breakfast = get_breakfast(day, bcfg, skku_files.get("B")) if bcfg.get("enabled", True) else None
     dorm = get_dorm(day, config["dorm_menu"], args.html)
     restaurants = get_restaurants(day, config.get("restaurants", []), config["dorm_menu"]["meals"], skku_files)
+    results = [breakfast, dorm] + [v for r in restaurants for v in r["meals"].values()]
+    failed = any(isinstance(v, Exception) for v in results)
+    if args.retry_later and any(isinstance(v, requests.RequestException) for v in results):
+        log("학교 서버 접속 실패: 메시지를 보내지 않고 다른 서버에서 다시 시도합니다.")
+        return RETRY_LATER
+
     weather_text = weather.get(day, config.get("weather", {}), args.weather_json, log=log)
     message = build_message(day, config, breakfast, dorm, restaurants, weather_text)
-    failed = (isinstance(breakfast, Exception) or isinstance(dorm, Exception)
-              or any(isinstance(v, Exception) for r in restaurants for v in r["meals"].values()))
 
     if args.dry_run:
         log("[dry-run 전송 생략]\n" + message)
