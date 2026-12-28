@@ -21,7 +21,36 @@ concurrency:
 # 학교 서버가 특정 GitHub 서버에서만 접속이 안 되는 경우가 있어, 실패하면 새 서버(= 새 job)에서 다시 시도한다.
 # 1·2번째는 접속이 안 되면 메시지를 보내지 않고 다음으로 넘기고, 3번째는 실패해도 '?' 메시지를 보낸다.
 jobs:
+  # RUN_ON 파일이 pc 면 노트북이 대신 보낸다 (학교가 2026-12-26 무렵부터 해외 접속을 막아서).
+  # GitHub 로 되돌리려면 RUN_ON 내용을 github 로 바꾸고, 노트북에서 '자동실행 끄기'를 실행한다.
+  where:
+    name: 어디서 보낼지 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_on: ${{ steps.mode.outputs.run_on }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: mode
+        run: echo "run_on=$(tr -d '[:space:]' < RUN_ON)" >> "$GITHUB_OUTPUT"
+      - name: 해외 접속이 풀렸으면 알려주기
+        if: steps.mode.outputs.run_on == 'pc'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          for u in https://www.skku.edu/ https://dorm.skku.edu/; do
+            if ! curl -s -o /dev/null --connect-timeout 15 -m 30 --retry 2 --retry-all-errors "$u"; then
+              echo "아직 막혀 있음: $u"; exit 0
+            fi
+          done
+          curl -sS --fail -o /dev/null "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=🔓 GitHub에서 학교 사이트 접속이 다시 돼요. Claude에게 '봇을 깃헙으로 되돌려줘'라고 하면 노트북을 켜지 않아도 7시에 옵니다."
+
   first:
+    needs: where
+    if: needs.where.outputs.run_on != 'pc' || inputs.date != ''
     name: 1번째 시도
     runs-on: ubuntu-latest
     timeout-minutes: 10
