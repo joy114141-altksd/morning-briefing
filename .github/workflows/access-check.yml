@@ -2,19 +2,17 @@ name: Access Check (temporary)
 on:
   push:
     branches: [claude/access-check]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - shell: bash
-        run: |
-          for u in https://www.skku.edu/ https://dorm.skku.edu/ https://eee.skku.edu/ https://www.snu.ac.kr/ https://www.naver.com/ https://github.com/; do
-            r=$(curl -sS -o /dev/null --connect-timeout 15 -m 30 -w '%{http_code} %{time_total}s' "$u" 2>&1 | tr '\n' ' ') || true
-            echo "RESULT $u $r"
+      - uses: actions/checkout@v4
+      - run: |
+          for u in https://www.skku.edu/ https://dorm.skku.edu/ https://eee.skku.edu/ http://www.skku.edu/ https://www.snu.ac.kr/ https://www.yonsei.ac.kr/ https://www.korea.ac.kr/ https://www.naver.com/; do
+            r=$(curl -sS -o /dev/null --connect-timeout 15 -m 30 -w '%{http_code} %{remote_ip} %{time_total}s' "$u" 2>&1 | tr '\n' ' ') || true
+            echo "RESULT github $u $r"
           done
+          python3 gp.py
