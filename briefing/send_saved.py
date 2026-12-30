@@ -12,6 +12,8 @@ from datetime import date, datetime
 from pathlib import Path
 
 import briefing
+import dorm_menu
+import skku_menu
 import weather
 
 
@@ -27,14 +29,25 @@ def main():
     p.add_argument("file")
     p.add_argument("--date")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--manual", action="store_true", help="저장된 식단이 없으면 식단표 링크라도 보낸다")
     a = p.parse_args()
     day = date.fromisoformat(a.date) if a.date else datetime.now(briefing.KST).date()
     path = Path(a.file)
     saved = (json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}).get(day.isoformat())
-    if day.weekday() >= 5 or not saved:
+    config = json.loads(briefing.CONFIG_PATH.read_text(encoding="utf-8"))
+    if (day.weekday() >= 5 or not saved) and not a.manual:
         print(f"{day}: 보낼 식단 없음")
         return 0
-    text = message(day, saved, json.loads(briefing.CONFIG_PATH.read_text(encoding="utf-8")))
+    if saved:
+        text = message(day, saved, config)
+    else:
+        b, r = config["breakfast"], next(r for r in config["restaurants"] if r["name"] == "공대")
+        links = [("학생식당 조식", skku_menu.menu_url(day, "B", b["conspaceCd"], b["srResId"])),
+                 ("학생식당 점심", skku_menu.menu_url(day, "L", b["conspaceCd"], b["srResId"])),
+                 ("공대식당 점심", skku_menu.menu_url(day, "L", r["conspaceCd"], r["srResId"])),
+                 ("기숙사", dorm_menu.PAGE_URL)]
+        text = f"<b>{briefing.day_label(day)}</b> 저장된 식단이 없어요. 폰에서 바로 보기:\n" + "\n".join(
+            f'• <a href="{briefing.html_escape(u)}">{n}</a>' for n, u in links)
     if a.dry_run:
         print(text)
     elif not briefing.send_telegram_message(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"], text):
