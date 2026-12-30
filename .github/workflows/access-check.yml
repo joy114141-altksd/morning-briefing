@@ -15,4 +15,4 @@ jobs:
             r=$(curl -sS -o /dev/null --connect-timeout 15 -m 30 -w '%{http_code} %{remote_ip} %{time_total}s' "$u" 2>&1 | tr '\n' ' ') || true
             echo "RESULT github $u $r"
           done
-          python3 gp.py
+          python3 probe.py
