@@ -12,7 +12,7 @@ on:
         default: ""
 
 permissions:
-  contents: read   # 저장할 상태가 없어서 읽기만
+  contents: write   # menus 브랜치에 "오늘 보냄" 표시를 남기기 위해
 
 concurrency:
   group: morning-briefing
@@ -33,6 +33,34 @@ jobs:
       - uses: actions/checkout@v4
       - id: mode
         run: echo "run_on=$(tr -d '[:space:]' < RUN_ON)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.mode.outputs.run_on == 'pc' && inputs.date == ''
+        with:
+          python-version: "3.11"
+      - name: 노트북이 올려둔 오늘 식단 보내기
+        id: saved
+        if: steps.mode.outputs.run_on == 'pc' && inputs.date == ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          git fetch -q --depth 1 origin menus || { echo "아직 올라온 식단 없음"; exit 0; }
+          today=$(TZ=Asia/Seoul date +%F)
+          if [ "$(git show FETCH_HEAD:sent.json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["sent"])' 2>/dev/null)" = "$today" ]; then
+            echo "오늘은 이미 보냄"; exit 0
+          fi
+          git show FETCH_HEAD:menus.json > /tmp/menus.json || exit 0
+          pip install -q -r requirements.txt
+          cd briefing && python send_saved.py /tmp/menus.json
+      - name: 오늘 보냈다고 표시 (노트북이 또 보내지 않게)
+        if: steps.saved.outputs.sent != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f="repos/$GITHUB_REPOSITORY/contents/sent.json"
+          sha=$(gh api "$f?ref=menus" --jq .sha 2>/dev/null) || sha=""
+          gh api -X PUT "$f" -f branch=menus -f message="보냄 ${{ steps.saved.outputs.sent }}" \
+            -f content="$(printf '{"sent": "%s"}' "${{ steps.saved.outputs.sent }}" | base64 -w0)" ${sha:+-f sha="$sha"} --silent
       - name: 해외 접속이 풀렸으면 알려주기
         if: steps.mode.outputs.run_on == 'pc'
         env:
